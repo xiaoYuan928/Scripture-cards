@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>朋友圈金句卡片生成器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- 引入 Google Fonts (思源宋体，增加文艺感) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'system-ui', -apple-system, sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* 卡片上的专用字体 */
+        .font-serif-sc {
+            font-family: 'Noto Serif SC', serif;
+        }
+        /* 隐藏滚动条但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 模拟 3:4 比例容器 */
+        .aspect-3-4 {
+            aspect-ratio: 3 / 4;
+        }
+    </style>
+</head>
+<!-- 修改点 1: min-h-screen 替代 h-screen，允许滚动；增加 py-12 增加上下间距 -->
+<body class="min-h-screen flex flex-col items-center justify-center p-4 md:p-8 py-12">
+
+    <!-- 修改点 2: 移除 h-full，允许内容自然撑开 -->
+    <div class="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- 左侧：控制区 -->
+        <div class="bg-white rounded-3xl shadow-xl p-6 flex flex-col gap-6 h-fit animate-fade-in-up order-2 lg:order-1">
+            <div class="border-b pb-4">
+                <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                    <span class="text-3xl">✨</span> 金句卡片制作
+                </h1>
+                <p class="text-gray-500 text-sm mt-1">输入文字，选择风格，生成你的专属卡片。</p>
+            </div>
+
+            <!-- 输入区域 -->
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">金句内容</label>
+                    <textarea id="input-quote" rows="4" 
+                        class="w-full p-4 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition resize-none text-gray-700"
+                        placeholder="在这里输入那些触动人心的文字...">生活不是等待暴风雨过去，而是要学会在雨中跳舞。</textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">作者 / 来源</label>
+                    <input type="text" id="input-author" 
+                        class="w-full p-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition text-gray-700"
+                        placeholder="例如：村上春树" value="Vivian Greene">
+                </div>
+            </div>
+
+            <!-- 风格选择 -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-3">卡片风格</label>
+                <div class="flex gap-4">
+                    <!-- 风格按钮 1: 极简白 -->
+                    <button onclick="changeStyle('style1')" class="w-12 h-12 rounded-full border-2 border-gray-200 hover:scale-110 transition bg-white shadow-sm ring-2 ring-transparent focus:ring-purple-500"></button>
+                    <!-- 风格按钮 2: 渐变紫 -->
+                    <button onclick="changeStyle('style2')" class="w-12 h-12 rounded-full border-2 border-white hover:scale-110 transition bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 shadow-md ring-2 ring-transparent focus:ring-purple-500"></button>
+                    <!-- 风格按钮 3: 深邃黑 -->
+                    <button onclick="changeStyle('style3')" class="w-12 h-12 rounded-full border-2 border-white hover:scale-110 transition bg-gray-900 shadow-md ring-2 ring-transparent focus:ring-purple-500"></button>
+                    <!-- 风格按钮 4: 暖阳橙 -->
+                    <button onclick="changeStyle('style4')" class="w-12 h-12 rounded-full border-2 border-white hover:scale-110 transition bg-gradient-to-tr from-yellow-200 via-orange-200 to-red-200 shadow-md ring-2 ring-transparent focus:ring-purple-500"></button>
+                </div>
+            </div>
+
+            <!-- 下载按钮 -->
+            <button id="download-btn" onclick="downloadImage()" 
+                class="mt-4 w-full bg-gray-900 text-white py-4 rounded-xl font-bold text-lg hover:bg-black active:scale-95 transition shadow-lg flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                下载高清图片
+            </button>
+        </div>
+
+        <!-- 右侧：预览区 -->
+        <!-- 修改点 3: 这里的 flex-col 和 min-h 调整，确保在任何屏幕都能完整显示 -->
+        <div class="flex flex-col items-center justify-center bg-gray-200 rounded-3xl p-4 lg:p-8 relative min-h-[500px] order-1 lg:order-2 overflow-auto">
+            <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-5 pointer-events-none"></div>
+            
+            <!-- 实际用于截图的 DOM -->
+            <!-- 修改点 4: max-w-full 防止小屏溢出，mx-auto 居中 -->
+            <div id="card-wrapper" class="relative shadow-2xl transition-all duration-500 ease-in-out transform hover:scale-[1.02] mx-auto max-w-full" style="width: 375px;">
+                <!-- 这里的 aspect-ratio 可能会在某些旧浏览器失效，所以用 padding hack 或者固定宽高 -->
+                <div id="capture-target" class="w-full aspect-[3/4] flex flex-col justify-between p-8 relative overflow-hidden bg-white text-gray-800 transition-colors duration-500">
+                    
+                    <!-- 装饰元素 -->
+                    <div class="absolute top-6 left-6 opacity-30">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" class="text-current">
+                            <path d="M14.017 21L14.017 18C14.017 16.8954 14.9124 16 16.017 16H19.017C19.5693 16 20.017 15.5523 20.017 15V9C20.017 8.44772 19.5693 8 19.017 8H15.017C14.4647 8 14.017 8.44772 14.017 9V11C14.017 11.5523 13.5693 12 13.017 12H12.017V5H22.017V15C22.017 18.3137 19.3307 21 16.017 21H14.017ZM5.01697 21L5.01697 18C5.01697 16.8954 5.9124 16 7.01697 16H10.017C10.5693 16 11.017 15.5523 11.017 15V9C11.017 8.44772 10.5693 8 10.017 8H6.01697C5.46468 8 5.01697 8.44772 5.01697 9V11C5.01697 11.5523 4.56925 12 4.01697 12H3.01697V5H13.017V15C13.017 18.3137 10.3307 21 7.01697 21H5.01697Z" />
+                        </svg>
+                    </div>
+
+                    <!-- 主要内容区 -->
+                    <div class="flex-1 flex items-center justify-center py-12">
+                        <p id="preview-quote" class="font-serif-sc text-3xl md:text-4xl leading-relaxed text-center font-bold tracking-wide whitespace-pre-wrap break-words">生活不是等待暴风雨过去，而是要学会在雨中跳舞。</p>
+                    </div>
+
+                    <!-- 底部信息 -->
+                    <div class="flex justify-center items-center flex-col gap-2 relative z-10">
+                        <div class="w-12 h-1 bg-current opacity-20 rounded-full mb-2"></div>
+                        <p id="preview-author" class="text-sm font-medium uppercase tracking-[0.2em] opacity-80">VIVIAN GREENE</p>
+                        <p class="text-[10px] opacity-40 mt-1">Generated by AI Card</p>
+                    </div>
+
+                    <!-- 装饰光效 (Style specific) -->
+                    <div id="bg-overlay" class="absolute inset-0 pointer-events-none mix-blend-overlay opacity-0 transition-opacity duration-500"></div>
+                </div>
+            </div>
+            <p class="mt-8 text-gray-500 text-xs font-medium tracking-wider uppercase">Preview Mode (3:4)</p>
+        </div>
+    </div>
+
+    <script>
+        // DOM 元素引用
+        const inputQuote = document.getElementById('input-quote');
+        const inputAuthor = document.getElementById('input-author');
+        const previewQuote = document.getElementById('preview-quote');
+        const previewAuthor = document.getElementById('preview-author');
+        const captureTarget = document.getElementById('capture-target');
+        const downloadBtn = document.getElementById('download-btn');
+
+        // 样式配置
+        const styles = {
+            style1: {
+                classes: ['bg-white', 'text-gray-800'],
+                remove: ['bg-gradient-to-br', 'from-indigo-500', 'via-purple-500', 'to-pink-500', 'text-white', 'bg-gray-900', 'from-yellow-200', 'via-orange-200', 'to-red-200']
+            },
+            style2: {
+                classes: ['bg-gradient-to-br', 'from-indigo-500', 'via-purple-500', 'to-pink-500', 'text-white'],
+                remove: ['bg-white', 'text-gray-800', 'bg-gray-900', 'from-yellow-200']
+            },
+            style3: {
+                classes: ['bg-gray-900', 'text-white'],
+                remove: ['bg-white', 'text-gray-800', 'bg-gradient-to-br', 'from-indigo-500', 'from-yellow-200']
+            },
+            style4: {
+                classes: ['bg-gradient-to-tr', 'from-yellow-200', 'via-orange-200', 'to-red-200', 'text-gray-800'],
+                remove: ['bg-white', 'text-white', 'bg-gray-900', 'bg-gradient-to-br', 'from-indigo-500']
+            }
+        };
+
+        // 实时更新文字
+        inputQuote.addEventListener('input', (e) => {
+            previewQuote.innerText = e.target.value || '请输入内容...';
+        });
+
+        inputAuthor.addEventListener('input', (e) => {
+            previewAuthor.innerText = e.target.value || '未知';
+        });
+
+        // 切换样式函数
+        function changeStyle(styleName) {
+            const config = styles[styleName];
+            
+            // 移除所有可能的旧类名
+            Object.values(styles).forEach(s => {
+                s.classes.forEach(c => captureTarget.classList.remove(c));
+                if(s.remove) s.remove.forEach(c => captureTarget.classList.remove(c));
+            });
+
+            // 添加新类名
+            config.classes.forEach(c => captureTarget.classList.add(c));
+        }
+
+        // 下载功能
+        async function downloadImage() {
+            // 更改按钮状态
+            const originalText = downloadBtn.innerHTML;
+            downloadBtn.innerHTML = `<span class="animate-spin">⏳</span> 生成中...`;
+            downloadBtn.disabled = true;
+            downloadBtn.classList.add('opacity-75');
+
+            try {
+                // 等待一小会儿确保渲染完成（特别是如果刚才切换了样式）
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                const canvas = await html2canvas(captureTarget, {
+                    scale: 3, // 高清 3 倍图
+                    useCORS: true, // 允许跨域图片
+                    backgroundColor: null, // 保持透明度配置
+                    logging: false,
+                    allowTaint: true
+                });
+
+                // 创建下载链接
+                const link = document.createElement('a');
+                link.download = `金句卡片_${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+            } catch (error) {
+                console.error('生成失败:', error);
+                alert('图片生成失败，请重试');
+            } finally {
+                // 恢复按钮
+                downloadBtn.innerHTML = originalText;
+                downloadBtn.disabled = false;
+                downloadBtn.classList.remove('opacity-75');
+            }
+        }
+
+        // 初始化默认样式
+        changeStyle('style1');
+    </script>
+</body>
+</html>
